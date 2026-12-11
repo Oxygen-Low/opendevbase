@@ -1,0 +1,25 @@
+<h3>DNS records</h3>
+@if (preview) { <p>Preview only. No DNS server is connected.</p> }
+<button type="button" [disabled]="busy()" (click)="load()">Refresh records</button>
+<p role="status">{{ message() || (busy() ? 'Working…' : '') }}</p>
+<table>
+  <thead><tr><th>Type</th><th>Name</th><th>Content</th><th>TTL</th><th>Actions</th></tr></thead>
+  <tbody>
+  @for (record of records(); track record.id) {
+    <tr>
+      <td><code>{{ record.type }}</code></td><td><code>{{ record.name }}</code></td>
+      <td><code>{{ record.content }}</code></td><td>{{ record.ttl }}</td>
+      <td><button type="button" [disabled]="busy()" [attr.aria-label]="'Delete ' + record.type + ' record ' + record.name" (click)="remove(record)">Delete</button></td>
+    </tr>
+  } @empty { <tr><td colspan="5">No custom DNS records on this domain yet.</td></tr> }
+  </tbody>
+</table>
+<form #form (submit)="$event.preventDefault(); add(name.value, type.value, content.value, form)">
+  <div class="types">
+    <label>Type <select #type name="type">@for (t of types; track t) { <option [value]="t">{{ t }}</option> }</select></label>
+    <label>Name <input #name name="recordName" required maxlength="200" autocapitalize="none" spellcheck="false" placeholder="www, or @ for the domain root"></label>
+  </div>
+  <label>Content <input #content name="content" required maxlength="1024" autocapitalize="none" spellcheck="false" placeholder="192.0.2.7, target.example.com, 10 mail.example.com, or &quot;text&quot;"></label>
+  <p>Records are published to your nameservers and verified before they are saved. The hosting A, NS, SOA and mail records are managed automatically and cannot be changed here.</p>
+  <button class="primary" [disabled]="busy()">Add DNS record</button>
+</form>
