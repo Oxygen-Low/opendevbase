@@ -98,3 +98,92 @@ def advance(checkout, url, ref):
         raise RuntimeError(REVIEW)
     git(checkout, 'merge', '--ff-only', '--no-edit', 'FETCH_HEAD')
     return target
+
+
+def _copy(source, destination, mode):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, destination)
+    os.chmod(destination, mode)
+
+
+def _copy_tree(source, destination):
+    # Rename into place so a page load never sees a half-copied asset tree.
+    staged = destination.parent / (destination.name + '.next')
+    previous = destination.parent / (destination.name + '.old')
+    shutil.rmtree(staged, ignore_errors=True)
+    shutil.rmtree(previous, ignore_errors=True)
+    shutil.copytree(source, staged)
+    if destination.exists():
+        destination.rename(previous)
+    staged.rename(destination)
+    shutil.rmtree(previous, ignore_errors=True)
+
+
+def _targets():
+    """(checkout-relative source, installed destination, mode) for the control plane.
+
+    Deliberately excludes sudoers, sshd config and /usr/local/sbin helpers: a bad
+    one of those can lock an operator out of a remote host, so they stay manual.
+    """
+    return [
+        ('ops/access.py', OPS / 'access.py', 0o644),
+        ('ops/accounts.py', OPS / 'accounts.py', 0o644),
+        ('ops/core.py', OPS / 'core.py', 0o644),
+        ('ops/dnsops.py', OPS / 'dnsops.py', 0o644),
+        ('ops/dnsrecords.py', OPS / 'dnsrecords.py', 0o644),
+        ('ops/deploy.py', OPS / 'deploy.py', 0o644),
+        ('ops/tlsops.py', OPS / 'tlsops.py', 0o644),
+        ('ops/autoupdate.py', OPS / 'autoupdate.py', 0o755),
+        ('ops/broker.py', OPS / 'broker.py', 0o755),
+        ('server/package.json', SERVER / 'package.json', 0o644),
+        ('server/package-lock.json', SERVER / 'package-lock.json', 0o644),
+        ('server/panel.js', SERVER / 'panel.js', 0o644),
+        ('server/panel-main.js', SERVER / 'panel-main.js', 0o644),
+        ('ops/Caddyfile', CADDYFILE, 0o644),
+        ('ops/odb-tenant-limits.conf', TENANT_LIMITS, 0o644),
+        ('ops/caddy-override.conf', CADDY_OVERRIDE, 0o644),
+        *[('ops/' + unit, UNITS / unit, 0o644) for unit in UNIT_FILES],
+    ]
+
+
+def install(checkout, build):
+    """Reinstall the control plane. Tenant releases and vhosts are not touched."""
+    if build:
+        run(NPM, '--prefix', str(checkout), 'ci', '--no-audit', '--no-fund',
+            '--ignore-scripts', timeout=900)
+        run(NPM, '--prefix', str(checkout), 'run', 'build', timeout=900)
+    browser = checkout / 'dist/OpenDevBase/browser'
+    if not (browser / 'index.html').is_file():
+        raise RuntimeError('release has no browser build')
+    for source, destination, mode in _targets():
+        _copy(checkout / source, destination, mode)
+    _copy_tree(browser, WWW)
+    run(NPM, '--prefix', str(SERVER), 'ci', '--omit=dev', '--ignore-scripts', timeout=600)
+    run(SYSTEMCTL, 'daemon-reload')
+    run(SYSTEMCTL, 'restart', 'odb-panel')
+    run(SYSTEMCTL, 'reload', 'caddy')
+
+
+def main():
+    if os.geteuid() != 0:
+        raise PermissionError('root helper only')
+    with CONFIG.open() as handle:
+        cfg = json.load(handle)
+    opts = settings(cfg)
+    if opts is None:
+        syslog.syslog(syslog.LOG_INFO, 'OpenDevBase autoupdate disabled')
+        return
+    target = advance(opts['checkout'], opts['url'], opts['ref'])
+    if target is None:
+        return
+    syslog.syslog(syslog.LOG_NOTICE, f'OpenDevBase autoupdate {target[:12]} installing')
+    install(opts['checkout'], opts['build'])
+    syslog.syslog(syslog.LOG_NOTICE, f'OpenDevBase autoupdate {target[:12]} installed')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as exc:
+        syslog.syslog(syslog.LOG_WARNING, 'OpenDevBase autoupdate failure: ' + type(exc).__name__)
+        sys.exit('OpenDevBase: automated update needs operator review')

@@ -105,5 +105,64 @@ class Advance(unittest.TestCase):
             self.assertIn(flag, autoupdate.GIT_CONF)
 
 
+class Install(unittest.TestCase):
+    def setUp(self):
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.checkout = base / 'release'
+        self.checkout.mkdir()
+        # Every declared source must exist; destinations are redirected into the temp tree.
+        for source, _destination, _mode in autoupdate._targets():
+            path = self.checkout / source
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('x\n')
+        browser = self.checkout / 'dist/OpenDevBase/browser'
+        browser.mkdir(parents=True)
+        (browser / 'index.html').write_text('<html></html>')
+        for key, value in (('OPS', base / 'ops'), ('SERVER', base / 'server'),
+                           ('WWW', base / 'www'), ('UNITS', base / 'units'),
+                           ('CADDYFILE', base / 'caddy/Caddyfile'),
+                           ('TENANT_LIMITS', base / 'limits.conf'),
+                           ('CADDY_OVERRIDE', base / 'odb.conf')):
+            self.enterContext(patch.object(autoupdate, key, value))
+        self.commands = []
+
+    def install(self, build=False):
+        with patch.object(autoupdate, 'run',
+                          side_effect=lambda *a, **k: self.commands.append(a)):
+            autoupdate.install(self.checkout, build)
+
+    def systemctl(self):
+        return [c for c in self.commands if c and c[0].endswith('systemctl')]
+
+    def test_only_the_panel_restarts_and_caddy_reloads(self):
+        self.install()
+        self.assertEqual(self.systemctl(), [('/usr/bin/systemctl', 'daemon-reload'),
+                                            ('/usr/bin/systemctl', 'restart', 'odb-panel'),
+                                            ('/usr/bin/systemctl', 'reload', 'caddy')])
+        flat = ' '.join(a for c in self.commands for a in c)
+        for forbidden in ('odb-app@', 'odb-web@', 'odb-sites', '/srv/opendevbase'):
+            self.assertNotIn(forbidden, flat)
+
+    def test_every_declared_file_is_written(self):
+        self.install()
+        for _source, destination, _mode in autoupdate._targets():
+            self.assertTrue(destination.is_file(), destination)
+            self.assertEqual(destination.read_text(), 'x\n')
+        self.assertTrue((self.checkout.parent / 'www' / 'index.html').is_file())
+
+    def test_a_missing_browser_build_installs_nothing(self):
+        (self.checkout / 'dist/OpenDevBase/browser/index.html').unlink()
+        with self.assertRaisesRegex(RuntimeError, 'browser build'):
+            self.install()
+        self.assertEqual(self.commands, [])
+
+    def test_build_is_optional(self):
+        self.install(build=True)
+        self.assertTrue(any('build' in c for c in self.commands))
+        self.commands.clear()
+        self.install(build=False)
+        self.assertFalse(any('build' in c for c in self.commands))
+
+
 if __name__ == '__main__':
     unittest.main()
