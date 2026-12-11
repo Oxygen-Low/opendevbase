@@ -7,7 +7,7 @@ Read this first. These are operator steps for **fresh, backed-up hosts**, not co
 - A supported Node LTS installed at `/usr/bin/node` on the hosting origin that satisfies Fastify 5 (Node ≥20); use the repo's Node 22.17+ toolchain for Angular builds. Build once from the repo root (`npm ci && npm run build`). Do not run the Angular dev server publicly.
 - An operator-owned DNS suffix outside the domains customers can add, e.g. `edge.operator.example`. In its **existing authoritative DNS** publish `panel.edge.operator.example A <ORIGIN>`, `*.a.edge.operator.example A <NS1>`, and `*.b.edge.operator.example A <NS2>`. Use independent publicly reachable DNS servers with separate IPs and private management APIs.
 - For each supported registry suffix, record actual authoritative **parent** IPs. Parent referrals, not a recursive cache or a saved draft zone, are used to prove which tenant controls the domain. Support direct children only. Put the management hostname inside the reserved suffix, never under a customer domain.
-- Allow TCP/UDP 53 on both authorities, TCP 80/443 on the hosting IP, and SSH from management/client ingress as appropriate. Restrict PowerDNS API access to the origin over an authenticated private network. Protect management ingress from request floods; do not expose Fastify, the Caddy admin socket, or build environments to the Internet.
+- Allow TCP/UDP 53 on both authorities, TCP 80/443 on the hosting IP, and SSH from management/client ingress as appropriate. Restrict PowerDNS API access to the origin over an authenticated private network. Protect management ingress from request floods; do not expose Fastify, the Caddy admin socket, or build environments to the Internet. Caddy must reach the public Internet on TCP 80 and 443 to answer the ACME (HTTP-01 / TLS-ALPN-01) challenge for each tenant domain, so leave both open and never front them with a cache; an operator-owned ACME contact address (`ODB_ACME_EMAIL`) is required.
 
 ## 1. Authoritative DNS lab setup
 
@@ -61,20 +61,21 @@ Expected: real Node/npm versions from the isolated image, executable socket prox
 
 ## 3. Configure and stage the release
 
-1. Create `/etc/opendevbase/config.json`, owner `root:root` mode `0600`. Shape below; replace **every** example. `parents` is an explicit allowlist of registry suffixes; each value is a nonempty list of independently verified, current authoritative **parent** IPv4 addresses from registry inventory, not recursive resolvers. Restrict v1 to direct children of those suffixes (e.g. `example.co.uk` under `co.uk`). Keep the list current. Choose out-of-bailiwick nameservers. Do not take on a zone with a stale DS, existing mail/MX or other records unless the operator has planned a migration: v1 generates apex A, NS and SOA only before an owner provisions a mailbox. Once a domain is delegated and shows **DNS active**, its owner can open **DNS settings → DNS records** and add A, AAAA, CNAME, TXT, MX, SRV or CAA records; the apex A, NS, SOA and any mail records stay managed by OpenDevBase and are re-verified before each change.
+1. Create `/etc/opendevbase/config.json`, owner `root:root` mode `0600`. Shape below; replace **every** example. `parents` is an explicit allowlist of registry suffixes; each value is a nonempty list of independently verified, current authoritative **parent** IPv4 addresses from registry inventory, not recursive resolvers. Restrict v1 to direct children of those suffixes (e.g. `example.co.uk` under `co.uk`). Keep the list current. Choose out-of-bailiwick nameservers. Do not take on a zone with a stale DS, existing mail/MX or other records unless the operator has planned a migration: v1 generates apex A, NS and SOA only before an owner provisions a mailbox. Once a domain is delegated and shows **DNS active**, its owner can open **DNS settings → DNS records** and add A, AAAA, CNAME, TXT, MX, SRV or CAA records; the apex A, NS, SOA and any mail records stay managed by OpenDevBase and are re-verified before each change. A published domain is then served over HTTPS with a certificate that Caddy obtains and renews from Let's Encrypt using the `ODB_ACME_EMAIL` contact; **HTTPS** in the panel reports that certificate and can retry issuance. `ops/tlsops.py` reads it from Caddy's data directory (`/var/lib/caddy/.local/share/caddy`, overridable with the optional `caddy_storage` config key) and never contacts the certificate authority itself.
 
 ```json
-{"suffix":"edge.operator.example","origin":"192.0.2.20","ns_ipv4":["192.0.2.53","198.51.100.53"],"parents":{"com":["192.0.2.1","198.51.100.1"]},"dns":[["http://10.50.0.1:8081","REPLACE_PRIMARY_KEY"],["http://10.50.0.2:8081","REPLACE_SECONDARY_KEY"]]}
+{"suffix":"edge.operator.example","origin":"192.0.2.20","ns_ipv4":["192.0.2.53","198.51.100.53"],"parents":{"com":["192.0.2.1","198.51.100.1"]},"dns":[["http://10.50.0.1:8081","REPLACE_PRIMARY_KEY"],["http://10.50.0.2:8081","REPLACE_SECONDARY_KEY"]],"update_repo":"https://github.com/OWNER/REPO","update_ref":"main"}
 ```
 
 2. Set environment and install the exact files. This recipe assumes a release checkout that already has the Angular browser build and a root-owned copy of the two server manifests. It is for a **fresh origin only**. Back up any existing configuration separately and stop rather than clobber it. Do not install from a tenant-controlled checkout as root.
 
 ```bash
 set -euo pipefail
-: "${PANEL_HOST:?real fully-qualified hostname}"
-printf 'ODB_ORIGIN=https://%s\nODB_PANEL_HOST=%s\n' "$PANEL_HOST" "$PANEL_HOST" > /etc/opendevbase/panel.env
+: "${PANEL_HOST:?real fully-qualified hostname}" "${ACME_EMAIL:?operator ACME contact address}"
+printf 'ODB_ORIGIN=https://%s\nODB_PANEL_HOST=%s\nODB_ACME_EMAIL=%s\n' "$PANEL_HOST" "$PANEL_HOST" "$ACME_EMAIL" > /etc/opendevbase/panel.env
 chmod 0644 /etc/opendevbase/panel.env
-install -m 0644 ops/{access,accounts,core,dnsops,dnsrecords,deploy}.py /opt/opendevbase/ops/
+install -m 0644 ops/{access,accounts,core,dnsops,dnsrecords,deploy,tlsops}.py /opt/opendevbase/ops/
+install -m 0755 ops/autoupdate.py /opt/opendevbase/ops/autoupdate.py
 install -m 0755 ops/broker.py /opt/opendevbase/ops/broker.py
 install -m 0755 ops/odb-{ssh,login} /usr/local/sbin/
 install -m 0440 ops/opendevbase.sudoers /etc/sudoers.d/opendevbase
@@ -83,23 +84,29 @@ install -m 0644 ops/60-opendevbase.conf /etc/ssh/sshd_config.d/
 sshd -t && systemctl reload ssh
 install -m 0644 server/{package.json,package-lock.json,panel.js,panel-main.js} /opt/opendevbase/server/
 npm --prefix /opt/opendevbase/server ci --omit=dev --ignore-scripts
-install -m 0644 ops/{odb-app@.service,odb-web@.socket,odb-web@.service,odb-panel.service,odb-revoke.service,odb-revoke.timer} /etc/systemd/system/
+install -m 0644 ops/{odb-app@.service,odb-web@.socket,odb-web@.service,odb-panel.service,odb-revoke.service,odb-revoke.timer,odb-autoupdate.service,odb-autoupdate.timer} /etc/systemd/system/
 install -D -m 0644 ops/odb-tenant-limits.conf /etc/systemd/system/odbtenant-.slice.d/limits.conf
 install -m 0644 ops/caddy-override.conf /etc/systemd/system/caddy.service.d/odb.conf
 install -m 0644 ops/Caddyfile /etc/caddy/Caddyfile
 test -s dist/OpenDevBase/browser/index.html && cp -R dist/OpenDevBase/browser/. /var/www/opendevbase/
+# The updater's own reviewed checkout; the timer fast-forwards this and reinstalls.
+: "${ODB_UPDATE_REPO:?public github.com HTTPS repository}" "${ODB_UPDATE_REF:=main}"
+install -d -m 0700 /var/lib/opendevbase/release
+git clone --branch "$ODB_UPDATE_REF" --single-branch "$ODB_UPDATE_REPO" /var/lib/opendevbase/release
 ```
 
 3. Activate and probe. Do **not** run `npm run dev` on the origin. Caddy needs its admin socket directory before validation; systemd creates it on service start. Ensure only Caddy can reach it. Do not expose the panel API, Git build network or PowerDNS API to tenants.
 
 ```bash
-systemctl daemon-reload && systemctl enable --now odb-panel odb-revoke.timer && systemctl restart caddy
+systemctl daemon-reload && systemctl enable --now odb-panel odb-revoke.timer odb-autoupdate.timer && systemctl restart caddy
 systemctl is-active odb-panel caddy
 curl -fsS "https://$PANEL_HOST/api/health"
 curl -sS -o /dev/null -w '%{http_code}\n' -X POST "https://$PANEL_HOST/api/panel" -H 'Content-Type: application/json' -d '{"op":"status"}'
 ```
 
 Expected: `active` twice; JSON `status:"ok"` with a timestamp; last command `403` (no same-origin header). A health response is **not** evidence that a tenant site deployed.
+
+4. **Automatic control-plane updates.** `odb-autoupdate.timer` runs `ops/autoupdate.py` about every 10 minutes (`OnUnitInactiveSec=10min`). It fetches `update_repo`/`update_ref` into `/var/lib/opendevbase/release` and applies the new commit **only if it is a clean fast-forward**; a dirty, diverged or non-Git checkout is refused with `automated update requires operator review` and nothing is changed. After a fast-forward it reinstalls the control plane (ops modules, panel server, and — when `update_build` is true, the default — a fresh `npm ci && npm run build` browser build), then runs `systemctl daemon-reload`, `restart odb-panel` and `reload caddy`. It never names an `odb-app@*`/`odb-web@*` unit, never rewrites `/etc/caddy/odb-sites/*.caddy`, and never touches `/srv/opendevbase`, so **hosted domains keep serving across an update**. It also deliberately never installs `sudoers`, `sshd` config or the `/usr/local/sbin` helpers: a bad one of those can lock an operator out, so review and install those by hand. Omit `update_repo`, or set `"update_build": false` on an origin that is not a build host (ship a checkout whose `dist/` is present), to change that behaviour. Inspect `journalctl -u odb-autoupdate` and `systemctl list-timers odb-autoupdate.timer`.
 
 
 ## Operator acceptance on your test domain
@@ -110,7 +117,7 @@ Optional mail hosting: follow [OpenDevBase webmail operations](webmail.md) on a 
 2. Create `odb-alice` with the type and base64 blob of Alice’s Ed25519 **public** SSH key. Use `ssh odb-alice@HOST odb-login` from Alice’s workstation. Sign in in another browser. Confirm that Alice cannot see or change user roles. As root change Alice’s role to `admin`. Her previous cookie and tickets must no longer work; after a new login she should see Accounts. Admin is **host root-equivalent**, not a site editor.
 3. With Alice's admin SSH key, `ssh -t odb-alice@HOST odb-shell` and `id -u` must show `0`; `sftp -s odb-files odb-alice@HOST` can browse the host. Demote Alice with root’s session. Her managed host sessions must close. A fresh shell must show a nonzero UID and `/sites`, and SFTP must not expose other users’ folders. Revocation cannot undo actions already taken as host root. Never promote an untrusted person as a trial.
 4. Add a clean test domain and copy the exact nameservers from the panel to the registrar. With no delegation the panel should not activate it. Check `dig @PARENT_IP DOMAIN NS +norecurse`, then select **Check delegation**. Confirm that both authorities return the same NS and origin A and the AA flag over both `+tcp` and `+notcp`. Do not delegate an existing mail or DNSSEC production zone without a separate migration.
-5. Use a **public GitHub HTTPS repo** whose root contains a `package.json` with `scripts.start`; bind an HTTP listener on `127.0.0.1:3000` (`PORT` is supplied), serve a successful response at `/`, and include a lockfile when dependencies must be installed. `fixtures/hello/` is a minimal working example. Put those files at the root of your own disposable repo. Deploy; then verify with `curl -fsS https://YOUR_DOMAIN/` from outside the origin. The fixture returns `OpenDevBase site online`. No hosts override or insecure TLS flag. A failed redeploy must leave the previous release serving. Reboot the lab origin and repeat the public fetch.
+5. Use a **public GitHub HTTPS repo** whose root contains a `package.json` with `scripts.start`; bind an HTTP listener on `127.0.0.1:3000` (`PORT` is supplied), serve a successful response at `/`, and include a lockfile when dependencies must be installed. `fixtures/hello/` is a minimal working example. Put those files at the root of your own disposable repo. Deploy; then verify with `curl -fsS https://YOUR_DOMAIN/` from outside the origin. The fixture returns `OpenDevBase site online`. No hosts override or insecure TLS flag. A failed redeploy must leave the previous release serving. Reboot the lab origin and repeat the public fetch. Then open **HTTPS** on that same domain: it must report **Secured** with the issuer and an expiry roughly 60–90 days out. If it reports **No certificate yet**, confirm the apex A record still resolves to the origin and TCP 80/443 are reachable, select **Request certificate**, and refresh.
 
 ## Failures and recovery
 
@@ -121,5 +128,6 @@ Optional mail hosting: follow [OpenDevBase webmail operations](webmail.md) on a 
 - A failed creation after Linux `useradd` can leave a locked, unregistered account. Investigate quotas, UID and key ownership from the Ubuntu console. Do not auto-adopt or delete unknown existing accounts. Existing OS users cannot be promoted just by typing their username.
 - Partial DNS publication: repair connectivity and retry activation; matching data should be reused and conflicts need operator review. Use `dig +tcp` **and** UDP at each authority. A registrar update can take time. A stale DS must be addressed via the registrar or validating resolvers will reject the zone.
 - For failed deploys check `journalctl -u odb-panel -u caddy` and the `odb-app@<release>` journal, quotas, permitted egress, Node version, `package-lock.json`, and `npm start`. Keep the known-good checkout and vhost while investigating. Manage storage pressure rather than granting root to a build. App processes have no external runtime network; build egress is deliberately constrained. No private-repo keys or arbitrary runtime secrets in v1.
+- **No certificate yet** in **HTTPS** means Caddy could not complete the ACME challenge. Confirm the domain's apex A record resolves to the origin, that TCP 80 and 443 are open, and that `ODB_ACME_EMAIL` is set, then read the CA's error in `journalctl -u caddy` and select **Request certificate**. Caddy also retries on its own schedule, so a first failure is not permanent — but a wrong A record or a closed port will never succeed.
 - Back up the state DB via SQLite backup, tenant checkouts, root-owned release symlinks/units, SSH key store, both DNS databases and Caddy data together. Store encrypted backups away from the origin. After a crash confirm that the DB's active release, proxy socket and Caddy vhost agree **before** pruning anything. Restore and test a copy. Do not remove live domains or accounts by wildcard.
 - Limitations: one hosting origin; no public CDN, DNSSEC signer, transparent migration of existing records, or automatic domain transfer/deletion. Only the assigned zone's apex is created. A hostile-code shared-hosting service needs stronger isolation (e.g. per-tenant VMs), operational monitoring, and an independent security review before open registration.
