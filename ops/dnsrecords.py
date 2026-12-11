@@ -133,3 +133,78 @@ def converge(site, cfg, before, after, before_write=None):
     for endpoint in cfg['dns']:
         if state(endpoint) != want:
             raise ValueError('DNS publication pending')
+
+
+def live_site(db, actor, sid):
+    site = owned(db, actor, sid)
+    if not site['live']:
+        raise ValueError('activate DNS first')
+    return site
+
+
+def listing(db, site):
+    return {'records': [{'id': str(row['id']), 'name': relative(site, row['name']), 'type': row['type'],
+                         'content': row['content'], 'ttl': row['ttl']}
+                        for row in stored(db, site['id'])]}
+
+
+def mail_profile(db, site, cfg):
+    if not db.execute('SELECT 1 FROM mail_intents WHERE site_id=?', (site['id'],)).fetchone():
+        return None
+    from mailops import profile
+    from mailstore import ROOT
+    return profile(db, site, cfg, ROOT / 'keys')
+
+
+def editable(db, site, site_fqdn, kind):
+    rel = relative(site, site_fqdn)
+    if (rel, kind) in HOSTED:
+        raise ValueError('hosting records are managed automatically')
+    if kind == 'CNAME' and rel == '@':
+        raise ValueError('a CNAME cannot be the zone apex')
+    if (rel, kind) in MAILED and db.execute(
+            'SELECT 1 FROM mail_intents WHERE site_id=?', (site['id'],)).fetchone():
+        raise ValueError('mail records are managed automatically')
+
+
+def clash(db, site, site_fqdn, kind):
+    others = db.execute('SELECT type FROM dns_records WHERE site_id=? AND name=? AND type<>?',
+                        (site['id'], site_fqdn, kind)).fetchall()
+    if kind == 'CNAME' and others:
+        raise ValueError('a CNAME must be the only record at its name')
+    if kind != 'CNAME' and any(row['type'] == 'CNAME' for row in others):
+        raise ValueError('a CNAME must be the only record at its name')
+
+
+def add(db, site, cfg, name, kind, value):
+    if kind not in TYPES:
+        raise ValueError('unsupported record type')
+    site_fqdn = fqdn(site, name)
+    editable(db, site, site_fqdn, kind)
+    value = content(kind, value)
+    clash(db, site, site_fqdn, kind)
+    rows = stored(db, site['id'])
+    if any(row['name'] == site_fqdn and row['type'] == kind and row['content'] == value for row in rows):
+        return  # idempotent retry: already stored and already published
+    if len(rows) >= MAX_RECORDS:
+        raise ValueError('DNS record limit reached')
+    mail = mail_profile(db, site, cfg)
+    row = {'name': site_fqdn, 'type': kind, 'content': value, 'ttl': TTL}
+    converge(site, cfg, zone(site, cfg, rows, mail), zone(site, cfg, rows + [row], mail))
+    with db:
+        db.execute('INSERT OR IGNORE INTO dns_records(site_id, name, type, content, ttl) VALUES(?,?,?,?,?)',
+                   (site['id'], site_fqdn, kind, value, TTL))
+
+
+def remove(db, site, cfg, ident):
+    if not str(ident).isdigit():
+        raise ValueError('unknown record')
+    rows = stored(db, site['id'])
+    row = next((item for item in rows if item['id'] == int(ident)), None)
+    if row is None:
+        raise ValueError('unknown record')
+    mail = mail_profile(db, site, cfg)
+    converge(site, cfg, zone(site, cfg, rows, mail),
+             zone(site, cfg, [item for item in rows if item['id'] != row['id']], mail))
+    with db:
+        db.execute('DELETE FROM dns_records WHERE id=? AND site_id=?', (row['id'], site['id']))
