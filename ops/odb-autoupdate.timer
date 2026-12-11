@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for OpenDevBase control-plane updates every 10 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=10min
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
