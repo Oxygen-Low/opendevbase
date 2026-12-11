@@ -1,0 +1,111 @@
+<div class="shell" [class.guest]="!state()">
+  @if (state(); as s) {
+    <odb-sidebar [account]="s" [prefix]="prefix" [pages]="pages()" [current]="page().id" [preview]="preview" [busy]="!!busy()" (logout)="act('logout', {}, 'Signing out…', 'Signed out.')" />
+  }
+  <main class="workspace">
+  @if (state()) {
+    <div class="topline"><span>Console <b aria-hidden="true">/</b> @if (toolRoute() !== undefined) { <a [attr.href]="prefix + '#/domains'">Domains</a> @if (toolRoute(); as route) { <b aria-hidden="true">/</b> {{ route.site.name }} } } @else { {{ page().label }} }</span><button type="button" aria-label="Refresh dashboard" [disabled]="!!busy()" (click)="refresh()">↻ &nbsp;Refresh</button></div>
+    <header class="page-head"><h1 id="page-heading" tabindex="-1">{{ heading() }}</h1><p>{{ toolRoute() === null ? 'This domain or tool is not available in your workspace.' : toolRoute()?.tool.hint ?? page().description }}</p></header>
+  } @else {
+    <header class="guest-brand"><span class="brand-mark" aria-hidden="true">◇</span> OpenDevBase</header>
+  }
+  <p role="status" class="feedback">{{ busy() || notice() }}</p>
+  <p role="alert" class="feedback error">{{ error() }}</p>
+  <fieldset [disabled]="!!busy()" class="controls">
+    <legend class="sr-only">Hosting controls</legend>
+    @if (state(); as s) {
+      @if (page().id === 'overview') {
+        <section class="metrics" aria-label="Workspace totals">
+          <a [attr.href]="prefix + '#/domains'"><span>Registered domains</span><strong>{{ s.sites.length }}</strong></a>
+          <a [attr.href]="prefix + '#/domains'"><span>Published sites</span><strong>{{ published() }}</strong></a>
+          <a [attr.href]="prefix + '#/domains'"><span>Awaiting delegation</span><strong [class.amber]="pending() > 0">{{ pending() }}</strong></a>
+        </section>
+        <section class="card inventory"><header class="toolbar"><h2>Domain status</h2><a [attr.href]="prefix + '#/domains'">Manage domains →</a></header>
+          @for (site of s.sites; track site.id) {
+            <div class="inventory-row"><div><strong>{{ site.name }}</strong><small>{{ site.release ? 'Website published' : 'No published release' }}</small></div><span class="badge" [class.waiting]="!site.live">{{ site.live ? 'DNS active' : 'Pending delegation' }}</span></div>
+          } @empty { <p>No domains yet. <a [attr.href]="prefix + '#/domains'">Add your first domain</a> to get its nameservers.</p> }
+        </section>
+      }
+      @if (page().id === 'domains') {
+        @if (toolRoute(); as route) {
+          <odb-domain-tool-page [account]="s" [route]="route" [search]="search" (verify)="activate($event)" (publish)="deploy($event)" (expired)="failure($event)" />
+        } @else if (toolRoute() === null) {
+          <a [attr.href]="prefix + '#/domains'">Back to domains</a>
+        } @else {
+          <odb-domain-manager [account]="s" [(expandedIds)]="expandedDomainIds" [search]="search" (register)="addDomain($event)" />
+        }
+      }
+      @if (page().id === 'webmail') { <odb-webmail [sites]="s.sites" (expired)="failure($event)" /> }
+      @if (s.role === 'admin' && page().id === 'accounts') {
+        <section class="card"><h2>Create account</h2>
+          <form #accountForm (submit)="$event.preventDefault(); createAccount(name.value, key.value, accountForm)">
+            <label>Managed username <input #name name="name" required pattern="odb-[a-z][a-z0-9]{0,19}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="name-help"></label>
+            <p id="name-help" class="help">Start with <code>odb-</code>, then a lowercase letter and up to 19 more lowercase letters or digits.</p>
+            <label>Ed25519 public key <input #key name="key" [disabled]="preview" [placeholder]="preview ? 'Not needed in preview' : ''" required pattern="ssh-ed25519 [A-Za-z0-9+\/=]+" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="key-help"></label>
+            <p id="key-help" class="help">@if (preview) { Demo accounts need no SSH key. } @else { Paste only <code>ssh-ed25519</code> and the public key blob, without a comment. } New accounts start as users.</p>
+            <button class="primary">Create account</button>
+          </form>
+        </section>
+        <section class="card"><h2>Managed accounts</h2>
+          <p>Administrators have full root privileges on the Ubuntu host, not just access to this panel.</p>
+          @for (u of s.users; track u.name) {
+            <div #row class="account">
+              <div class="toolbar"><p><strong>{{ u.name }}</strong> <span class="badge">{{ u.role }}</span></p>
+                @if (u.name !== 'root') {
+                  <button type="button" [disabled]="u.role === 'user' && !!u.revoking" [attr.aria-expanded]="review()?.name === u.name" (click)="reviewRole(u)">{{ u.role === 'user' ? 'Promote' : 'Demote' }} {{ u.name }}</button>
+                }
+              </div>
+              @if (u.revoking) {
+                <p class="revocation"><strong>Revoking host sessions.</strong> Promotion is unavailable until the host confirms those sessions have stopped. Refresh the dashboard to check; contact your operator if this persists.</p>
+              }
+              @if (review(); as change) {
+                @if (change.name === u.name) {
+                  <div class="confirmation" role="group" aria-labelledby="change-title" aria-describedby="change-detail">
+                    <h4 id="change-title">{{ change.role === 'admin' ? 'Promote' : 'Demote' }} {{ u.name }}?</h4>
+                    <p id="change-detail">
+                      @if (change.role === 'admin') {
+                        This grants <strong>{{ u.name }} full root privileges on the Ubuntu host</strong>, including shell and file access outside all tenant directories.
+                      } @else {
+                        This removes {{ u.name }}’s administrator access. It does not undo changes made while they had root privileges.
+                      }
+                      Existing tickets and browser sessions for this account will be revoked.
+                    </p>
+                    <div class="actions"><button type="button" (click)="review.set(null); row.querySelector('button')?.focus()">Cancel</button>
+                      <button class="caution" type="button" aria-describedby="change-detail" (click)="confirmRole()">{{ change.role === 'admin' ? 'Confirm promotion' : 'Confirm demotion' }}</button></div>
+                  </div>
+                }
+              }
+            </div>
+          } @empty { <p>No managed accounts yet. New accounts start with the user role.</p> }
+        </section>
+      }
+      @if (s.role === 'admin' && page().id === 'host-access') {
+        <section class="card"><p class="eyebrow">Administrator tools</p><h2>Terminal and file access</h2>
+          @if (s.actor === 'root') {
+            <p>Use <code>sudo -i</code> in your authenticated Ubuntu console. Root SSH login is not required.</p>
+          } @else {
+            <p>These connections give you root access to the host. Use your own SSH key and replace HOST with the server’s SSH address.</p>
+            <h3>Terminal</h3><pre>ssh -t {{ s.actor }}&#64;HOST odb-shell</pre>
+            <h3>Files</h3><pre>sftp -s odb-files {{ s.actor }}&#64;HOST</pre>
+          }
+        </section>
+      }
+    } @else if (signedOut()) {
+      <section class="card" aria-labelledby="login-title">
+        <p class="eyebrow">Hosting workspace</p><h1 id="login-title">Sign in to OpenDevBase</h1>
+        <p>Get a one-time ticket using your SSH account. Replace USER and HOST with your managed username and the hosting server’s SSH address.</p>
+        <pre>ssh USER&#64;HOST odb-login</pre>
+        <p>From the Ubuntu admin console, run <code>sudo odb-login</code> instead.</p>
+        <form (submit)="$event.preventDefault(); login(ticket)">
+          <label>One-time ticket <input #ticket name="ticket" type="password" required autocomplete="off" spellcheck="false" aria-describedby="ticket-help"></label>
+          <p id="ticket-help" class="help">Paste the ticket within 60 seconds. Never enter an SSH key or password here.</p>
+          <div class="actions"><button class="primary">Sign in</button><button type="button" (click)="refresh()">Resume session</button></div>
+        </form>
+      </section>
+    } @else if (!busy()) {
+      <div class="card"><h2>Hosting panel unavailable</h2><button type="button" (click)="refresh()">Retry connection</button></div>
+    }
+  </fieldset>
+  @if (!state() || page().id === 'overview') { <ng-content /> }
+  </main>
+</div>

@@ -1,0 +1,33 @@
+@let site = route().site;
+<nav class="tool-nav" [attr.aria-label]="'Tools for ' + site.name">
+  @for (item of tools; track item.id) {
+    <a [attr.href]="toolHref(site.name, item.id, search())" [attr.aria-current]="route().tool.id === item.id ? 'page' : null">{{ item.label }}</a>
+  }
+</nav>
+<section class="card">
+@switch (route().tool.id) {
+  @case ('dns') {
+    <h2>Authoritative nameservers</h2>
+    <p>{{ preview ? 'These nameservers are examples. Do not enter them at a registrar.' : 'Set both nameservers at your registrar. Plan any existing mail or DNSSEC migration before switching.' }}</p>
+    <ol class="nameservers">@for (ns of site.ns; track ns) { <li><code>{{ ns }}</code></li> }</ol>
+    @if (!site.live) { <button type="button" (click)="verify.emit(site)">Check delegation</button> }
+    @else { <odb-dns-records [site]="site" (expired)="expired.emit($event)" /> }
+  }
+  @case ('git') {
+    <h2>Deploy {{ site.name }}</h2>
+    @if (site.live) { <odb-git-deploy [site]="site" (submitRepo)="publish.emit($event)" /> }
+    @else { <p>DNS delegation must be verified before publishing this site.</p><a [attr.href]="toolHref(site.name, 'dns', search())">Open DNS settings</a> }
+  }
+  @case ('node') {
+    <h2>Node.js runtime</h2><p>These are the hosting settings for a deployed Node application.</p>
+    <dl><dt>Start command</dt><dd><code>npm --offline start</code></dd><dt>Working directory</dt><dd><code>/app</code></dd><dt>Application listener</dt><dd><code>127.0.0.1:3000</code></dd><dt>Published release</dt><dd><code>{{ site.release || 'None yet' }}</code></dd></dl>
+  }
+  @case ('files') {
+    <h2>Site files</h2><p>{{ site.release ? 'Published checkout:' : 'The first deployment creates a release under:' }}</p>
+    <pre>{{ directory() }}</pre>
+    @if (preview) { <p>Preview only. No filesystem is connected.</p> }
+    @else if (account().actor === 'root') { <p>Open this folder in your authenticated Ubuntu console.</p> }
+    @else { <p>{{ account().role === 'admin' ? 'Use the administrator SFTP channel with your SSH key.' : 'Use your SSH key to browse your own files over read-only SFTP.' }} Replace HOST with the hosting server’s SSH address.</p><pre>sftp -s odb-files {{ account().actor }}&#64;HOST</pre> }
+  }
+}
+</section>
