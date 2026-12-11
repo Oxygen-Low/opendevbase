@@ -1,0 +1,19 @@
+<h3>Certificate status</h3>
+@if (preview) { <p>Preview only. No certificate authority is connected.</p> }
+<button type="button" [disabled]="busy()" (click)="load()">Refresh certificate</button>
+<p role="status">{{ message() || (busy() ? 'Working…' : '') }}</p>
+@if (status(); as cert) {
+  @if (cert.state === 'secured') {
+    <p><strong>Secured.</strong> Issued by {{ cert.issuer }}. Expires {{ expiry(cert) }} ({{ cert.days }} days). Let’s Encrypt certificates are renewed automatically.</p>
+  } @else if (cert.state === 'expired') {
+    <p><strong>Certificate expired.</strong> The domain is still delegated here, so request a new certificate.</p>
+  } @else {
+    <p><strong>No certificate yet.</strong> Caddy requests one automatically once this domain is published, delegated here and reachable on ports 80 and 443.</p>
+  }
+  @if (cert.state !== 'secured') {
+    <button class="primary" type="button" [disabled]="busy()" (click)="secure()">Request certificate</button>
+  }
+} @else {
+  <p class="deferred">Reading certificate…</p>
+}
+<p>Keep both nameservers set at your registrar. The certificate authority verifies the domain by reaching this server, so port 80 and port 443 must be open and the domain must resolve to the hosting address.</p>

@@ -1,0 +1,2 @@
+dbpath = /var/lib/odb-mail/routes/db.sqlite
+query = SELECT 1 FROM boxes WHERE domain = lower('%s') LIMIT 1

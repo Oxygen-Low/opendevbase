@@ -1,0 +1,13 @@
+[Unit]
+Description=HTTP socket for OpenDevBase release %i
+
+[Socket]
+ListenStream=/run/odb-sites/%i.sock
+SocketUser=root
+SocketGroup=caddy
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

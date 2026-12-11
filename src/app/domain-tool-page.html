@@ -13,6 +13,12 @@
     @if (!site.live) { <button type="button" (click)="verify.emit(site)">Check delegation</button> }
     @else { <odb-dns-records [site]="site" (expired)="expired.emit($event)" /> }
   }
+  @case ('tls') {
+    <h2>HTTPS certificate</h2>
+    @if (!site.live) { <p>DNS delegation must be verified before a certificate can be issued.</p><a [attr.href]="toolHref(site.name, 'dns', search())">Open DNS settings</a> }
+    @else if (!site.release) { <p>Publish a release before requesting a certificate.</p><a [attr.href]="toolHref(site.name, 'git', search())">Open Git deployment</a> }
+    @else { <odb-https-cert [site]="site" (expired)="expired.emit($event)" /> }
+  }
   @case ('git') {
     <h2>Deploy {{ site.name }}</h2>
     @if (site.live) { <odb-git-deploy [site]="site" (submitRepo)="publish.emit($event)" /> }

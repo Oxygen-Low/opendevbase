@@ -1,0 +1,84 @@
+protocols = imap lmtp
+listen = *
+ssl = required
+ssl_min_protocol = TLSv1.2
+ssl_cert = </etc/odb-mail/tls/fullchain.pem
+ssl_key = </etc/odb-mail/tls/privkey.pem
+ssl_dh = </etc/odb-mail/tls/dh.pem
+disable_plaintext_auth = yes
+auth_mechanisms = plain login
+auth_username_format = %Lu
+auth_verbose_passwords = no
+auth_debug_passwords = no
+first_valid_uid = 5000
+last_valid_uid = 5000
+mail_uid = vmail
+mail_gid = vmail
+mail_location = maildir:~/Maildir
+mail_plugins = quota
+mailbox_list_index = yes
+passdb {
+  driver = sql
+  args = /etc/dovecot/odb-sql.conf.ext
+}
+userdb {
+  driver = sql
+  args = /etc/dovecot/odb-sql.conf.ext
+}
+namespace inbox {
+  inbox = yes
+  mailbox Drafts {
+    auto = subscribe
+    special_use = \Drafts
+  }
+  mailbox Sent {
+    auto = subscribe
+    special_use = \Sent
+  }
+  mailbox Trash {
+    auto = subscribe
+    special_use = \Trash
+  }
+  mailbox Junk {
+    auto = subscribe
+    special_use = \Junk
+  }
+}
+service imap-login {
+  inet_listener imap {
+    port = 0
+  }
+  inet_listener imaps {
+    port = 993
+    ssl = yes
+  }
+}
+service auth {
+  unix_listener /var/spool/postfix/private/odb-auth {
+    user = postfix
+    group = postfix
+    mode = 0600
+  }
+}
+service auth-worker {
+  user = dovecot
+}
+service lmtp {
+  unix_listener /var/spool/postfix/private/odb-lmtp {
+    user = postfix
+    group = postfix
+    mode = 0600
+  }
+}
+protocol imap {
+  mail_plugins = $mail_plugins imap_quota
+}
+protocol lmtp {
+  postmaster_address = postmaster@@MX@
+  lmtp_rcpt_check_quota = yes
+}
+plugin {
+  quota = count:Mailbox quota
+  quota_rule = *:storage=512M
+  quota_grace = 0
+}

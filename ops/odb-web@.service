@@ -1,0 +1,24 @@
+[Unit]
+Description=HTTP bridge to OpenDevBase release %i
+Requires=odb-app@%i.service
+After=odb-app@%i.service
+PartOf=odb-app@%i.service
+JoinsNamespaceOf=odb-app@%i.service
+
+[Service]
+InaccessiblePaths=/tmp /var/tmp
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:3000
+PrivateNetwork=yes
+DynamicUser=yes
+PrivateDevices=yes
+PrivateTmp=yes
+PrivateIPC=yes
+ProtectHome=yes
+ProtectSystem=strict
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryMax=32M
+TasksMax=16
+TimeoutStopSec=10

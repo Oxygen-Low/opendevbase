@@ -2,12 +2,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output } from '@angular/core';
 import { DeployRequest, GitDeploy } from './git-deploy';
 import { DnsRecords } from './dns-records';
+import { HttpsCert } from './https-cert';
 import type { Site, Snapshot } from './panel';
 import { PREVIEW_MODE } from './preview-mode';
 import { ToolRoute, TOOLS, toolHref } from './domain-tools';
 
 @Component({
-  selector: 'odb-domain-tool-page', imports: [GitDeploy, DnsRecords], templateUrl: './domain-tool-page.html',
+  selector: 'odb-domain-tool-page', imports: [GitDeploy, DnsRecords, HttpsCert], templateUrl: './domain-tool-page.html',
   styles: `
     :host { display:block; }
     .tool-nav { display:flex; flex-wrap:wrap; gap:.35rem; border-bottom:1px solid var(--line); margin-bottom:1.2rem; padding-bottom:.5rem; }

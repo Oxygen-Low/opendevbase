@@ -349,4 +349,24 @@ describe('Hosting panel', () => {
     expect(el.textContent).toContain('www');
     expect([...el.querySelectorAll('.nameservers code')].map(n => n.textContent)).toEqual(site.ns);
   });
+
+  it('shows the HTTPS certificate tool for a live domain with a published release', () => {
+    status({ ...tenant, sites: [{ ...site, live: 1, release: 'r-1' }] });
+    openPage('domains');
+    follow('/domain/one.test/tls');
+    request('tls-status', { id: site.id }).flush({ state: 'secured', issuer: "Let's Encrypt", expires: 4070908800, days: 88 });
+    fixture.detectChanges();
+    expect(el.querySelector('h1')?.textContent).toBe('HTTPS');
+    expect(el.querySelector('odb-https-cert')).not.toBeNull();
+    expect(el.textContent).toContain("Let's Encrypt");
+  });
+
+  it('asks for a release before a certificate on a live domain with no deployment', () => {
+    status({ ...tenant, sites: [{ ...site, live: 1 }] });
+    openPage('domains');
+    follow('/domain/one.test/tls');
+    http.expectNone('/api/panel');
+    expect(el.querySelector('odb-https-cert')).toBeNull();
+    expect(el.textContent).toContain('Publish a release');
+  });
 });

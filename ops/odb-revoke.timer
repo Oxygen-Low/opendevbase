@@ -1,0 +1,8 @@
+[Unit]
+Description=Retry OpenDevBase session revocations after failure or restart
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=1min
+AccuracySec=5s
+[Install]
+WantedBy=timers.target

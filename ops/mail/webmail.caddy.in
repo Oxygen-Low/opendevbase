@@ -1,0 +1,21 @@
+@WEBMAIL@ {
+    root * @RCROOT@
+    header Referrer-Policy no-referrer
+    header X-Content-Type-Options nosniff
+    header X-Frame-Options SAMEORIGIN
+    @front path / /index.php
+    handle @front {
+        rewrite * /index.php
+        php_fastcgi unix//run/php/odb-roundcube.sock
+    }
+    @asset {
+        path /skins/* /program/js/* /program/resources/*
+        path_regexp rc_asset (?i)\.(css|js|png|jpg|jpeg|gif|svg|ico|webp|woff2?|ttf|eot|map)$
+    }
+    handle @asset {
+        file_server
+    }
+    handle {
+        respond 404
+    }
+}

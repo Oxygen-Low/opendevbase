@@ -1,0 +1,5 @@
+:host { display:block; }
+.backend-heading { display:flex; gap:.75rem; justify-content:space-between; align-items:center; }
+.backend-card p { margin:.75rem 0 .2rem; }
+.backend-card code { color:var(--muted); display:block; }
+.backend-card button { margin-top:1rem; }

@@ -1,0 +1,19 @@
+<?php
+// Included AFTER the distro database configuration. No panel cookie or panel password.
+$config['product_name'] = 'OpenDevBase Webmail';
+$config['imap_host'] = 'ssl://@MX@:993';
+$config['smtp_host'] = 'tls://@MX@:587';
+$config['smtp_user'] = '%u';
+$config['smtp_pass'] = '%p';
+$config['imap_conn_options'] = ['ssl' => ['verify_peer'=>true, 'verify_peer_name'=>true, 'allow_self_signed'=>false]];
+$config['smtp_conn_options'] = $config['imap_conn_options'];
+$config['des_key'] = trim(file_get_contents('/etc/roundcube/odb-session.key'));
+$config['enable_installer'] = false;
+$config['auto_create_user'] = true;
+$config['identities_level'] = 4;
+$config['session_lifetime'] = 15;
+$config['session_domain'] = '';
+$config['imap_debug'] = false;
+$config['smtp_debug'] = false;
+$config['sql_debug'] = false;
+$config['plugins'] = [];

@@ -1,0 +1,40 @@
+<div class="listbar">
+  <h2>Websites <span class="count">{{ account().sites.length }}</span></h2>
+  <button type="button" [class.primary]="!adding()" [attr.aria-label]="adding() ? 'Cancel' : 'Add domain'" [attr.aria-expanded]="adding()" aria-controls="register-domain" (click)="adding.set(!adding())">@if (!adding()) { <span aria-hidden="true">＋ </span> }{{ adding() ? 'Cancel' : 'Add domain' }}</button>
+</div>
+<div id="register-domain" [hidden]="!adding()">
+  @if (adding()) {
+    <form #form class="card add" (submit)="$event.preventDefault(); add(domain.value, form)">
+      <label>Domain name <input #domain name="domain" [placeholder]="preview ? 'field-notes.test' : 'example.com'" required maxlength="253" autocapitalize="none" spellcheck="false" aria-describedby="domain-help"></label>
+      <p id="domain-help">{{ preview ? 'Use a sample domain ending in .test.' : 'Add a domain you control to get its authoritative nameservers.' }}</p>
+      <button class="primary">Add domain</button>
+    </form>
+  }
+</div>
+@for (site of account().sites; track site.id) {
+  @let expanded = expandedIds().has(site.id);
+  <article class="domain" [class.expanded]="expanded" [attr.aria-label]="site.name">
+    <h3><button class="domain-head" type="button" [attr.id]="'domain-head-' + site.id" [attr.aria-label]="site.name" [attr.aria-describedby]="'status-' + site.id" [attr.aria-expanded]="expanded" [attr.aria-controls]="'tools-' + site.id" (click)="toggleSite(site)">
+      <span class="chevron" aria-hidden="true"></span>
+      <span class="web-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="15" rx="2"/><path d="M2 9h20M5 6.5h1m1.5 0h1"/></svg></span>
+      <span class="site-title">{{ site.name }}<small>{{ site.release ? 'Published website' : 'No published release' }}</small></span>
+      <span class="badge" [class.waiting]="!site.live" [attr.id]="'status-' + site.id">{{ site.live ? 'DNS active' : 'Pending delegation' }}</span>
+    </button></h3>
+    <div [id]="'tools-' + site.id" role="region" [attr.aria-labelledby]="'domain-head-' + site.id" [hidden]="!expanded">
+      @if (expanded) {
+        <div class="tools">
+          @for (group of groups; track group.label) {
+            <section><h4>{{ group.label }}</h4><div class="tiles">
+              @for (item of group.tools; track item.id) {
+                <a class="tile" [attr.aria-label]="item.label" [attr.href]="toolHref(site.name, item.id, search())">
+                  <span [class]="'glyph ' + item.id" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="item.path"/></svg></span>
+                  <span>{{ item.label }}<small>{{ item.hint }}</small></span>
+                </a>
+              }
+            </div></section>
+          }
+        </div>
+      }
+    </div>
+  </article>
+} @empty { <section class="card empty"><h3>No domains in your account yet.</h3><p>Add your first domain to see its hosting tools here.</p></section> }

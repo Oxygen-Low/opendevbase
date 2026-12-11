@@ -1,0 +1,27 @@
+:host { display:block; }
+.listbar { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin:0 0 1rem; }
+.listbar h2 { display:flex; align-items:center; gap:.55rem; }
+.count { padding:.15rem .45rem; border-radius:.35rem; border:1px solid var(--line); color:var(--muted); font:500 .75rem var(--mono); }
+.add label { display:grid; gap:.4rem; max-width:32rem; font-weight:550; }
+.add p,.empty p { font-size:.89rem; color:var(--secondary); }
+.domain { border:1px solid var(--line); border-radius:.65rem; background:var(--surface); margin:.8rem 0; }
+.expanded { border-color:#40524b; }
+.domain-head { display:grid; grid-template-columns:.65rem 2.65rem minmax(0,1fr) auto; align-items:center; gap:.85rem; width:100%; background:transparent; border:0; border-radius:.65rem; padding:1rem 1.15rem; text-align:left; }
+.domain-head:hover:not(:disabled) { background:#1e272a; }
+.chevron { width:.48rem; height:.48rem; border:solid var(--muted); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
+.expanded .chevron { transform:rotate(45deg); border-color:var(--mint); }
+.web-icon,.glyph { display:grid; place-items:center; flex:none; border-radius:.5rem; }
+.web-icon { height:2.65rem; width:2.65rem; color:#9bdab6; background:#23382e; border:1px solid #355442; }
+svg { width:1.3rem; height:1.3rem; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linejoin:round; stroke-linecap:round; }
+.site-title { overflow-wrap:anywhere; font-size:1.06rem; letter-spacing:-.02em; }
+small { display:block; margin-top:.18rem; color:var(--muted); font:400 .77rem/1.4 system-ui; letter-spacing:normal; }
+.tools { border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:1rem 1.5rem; padding:1rem 1.15rem 1.25rem; }
+.tools h4 { margin:0 0 .6rem; color:var(--muted); font:600 .69rem/1.5 var(--mono); text-transform:uppercase; letter-spacing:.075em; }
+.tiles { display:grid; gap:.45rem; }
+.tile { color:var(--text); text-decoration:none; font-size:.86rem; font-weight:550; border-radius:.42rem; display:flex; gap:.75rem; align-items:center; text-align:left; padding:.65rem .8rem; background:var(--canvas); border:1px solid var(--line); }
+.tile:hover, .tile:focus-visible { background:var(--green-bg); border-color:#507764; }
+.glyph { width:2.05rem; height:2.05rem; }
+.dns { color:#a6c8ff; background:#253449; } .files { color:#ecd097; background:#3b3221; }
+.tls { color:#c9b8ff; background:#312a48; }
+.git { color:#eca698; background:#412d2b; } .node { color:#a1d7a2; background:#283b2c; }
+@media(max-width:540px) { .domain-head {grid-template-columns:.55rem 2rem minmax(0,1fr);gap:.4rem .6rem;padding:.9rem;} .web-icon {width:2rem;height:2rem;} .domain-head .badge {grid-column:3;justify-self:start;} .tools {padding:1rem;} }

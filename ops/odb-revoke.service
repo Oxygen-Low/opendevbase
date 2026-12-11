@@ -1,0 +1,11 @@
+[Unit]
+Description=Retry incomplete OpenDevBase managed host-session revocations
+[Service]
+Type=oneshot
+ExecStart=/opt/opendevbase/ops/broker.py reconcile
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/opendevbase

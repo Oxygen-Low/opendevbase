@@ -7,6 +7,7 @@ const expiredCookie = `__Host-odb=${cookieFlags}; Max-Age=0`;
 const fields = {
   'mail-list': ['id'], 'mail-create': ['id','local','password'],
   'dns-list': ['id'], 'dns-add': ['id','name','type','content'], 'dns-remove': ['id','record'],
+  'tls-status': ['id'], 'tls-secure': ['id'],
   login: ['ticket'], logout: [], status: [], create: ['name', 'key'],
   role: ['name', 'role'], add: ['domain'], activate: ['id'], deploy: ['id', 'repo'],
 };
@@ -89,6 +90,14 @@ export function makePanel(origin, broker = callBroker) {
               typeof content!=='string' || !Number.isInteger(ttl)) throw new Error('invalid dns record');
           return {id,name,type,content,ttl};
         })};
+      }
+      if (op === 'tls-status' || op === 'tls-secure') {
+        const {state,issuer,expires,days}=result;
+        if (!['secured','pending','expired'].includes(state) ||
+            (issuer!==null && typeof issuer!=='string') ||
+            (expires!==null && !Number.isInteger(expires)) ||
+            (days!==null && !Number.isInteger(days))) throw new Error('invalid certificate status');
+        return {state,issuer,expires,days};
       }
       if (op === 'status') {
         const { actor, role, users, sites } = result;

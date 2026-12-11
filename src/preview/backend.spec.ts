@@ -69,3 +69,17 @@ it('simulates owner DNS records only on a live preview domain', async () => {
   expect((await post<{records:unknown[]}>('dns-list', { id })).records).toEqual([]);
 });
 
+it('simulates a Let’s Encrypt certificate only for a live published preview domain', async () => {
+  const post = mount('?view=user');
+  const s = await post<Snapshot>('status');
+  const live = s.sites.find(x => x.live)!, idle = s.sites.find(x => !x.live)!;
+  await expect(post('tls-status', { id: 'foreign' })).rejects.toMatchObject({status:403});
+  await expect(post('tls-status', { id: idle.id })).rejects.toMatchObject({status:400});
+  expect(await post('tls-status', { id: live.id })).toMatchObject({ state: 'secured', issuer: "Let's Encrypt" });
+  await post('activate', { id: idle.id });
+  expect(await post('tls-status', { id: idle.id })).toMatchObject({ state: 'pending', issuer: null });
+  await expect(post('tls-secure', { id: idle.id })).rejects.toMatchObject({status:400});
+  await post('deploy', { id: idle.id, repo: 'https://github.com/example/site' });
+  expect(await post('tls-secure', { id: idle.id })).toMatchObject({ state: 'secured' });
+});
+

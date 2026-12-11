@@ -1,0 +1,24 @@
+<section class="card"><h2>Mailboxes</h2>
+@if(live.length){
+  <label>Domain <select #domainSelect [value]="id()" [disabled]="busy()" (change)="select(domainSelect.value)">
+    @for(s of live;track s.id){<option [value]="s.id" [selected]="s.id===id()">{{s.name}}</option>}
+  </select></label>
+  <button type="button" [disabled]="busy()" (click)="select(id())">Refresh mailbox list</button>
+  <p role="status">{{message() || (busy()?'Loading…':'')}}</p>
+  @if(data();as m){
+    @if(!m.enabled){<p>Mail is not configured on this server. Contact your operator.</p>}
+    @else {
+      @if(preview){<p>Preview only. No inbox, DNS server or mail service is connected.</p>}
+      @else if(m.url){<p><a [href]="m.url" target="_blank" rel="noopener noreferrer">Open Roundcube webmail</a></p><p>Sign in with your full email address and mailbox password, not a panel ticket.</p>}
+      <ul>@for(b of m.boxes;track b.address){<li>{{b.address}} · {{b.state}}</li>}@empty{<li>No mailboxes on this domain.</li>}</ul>
+      <h3>Create mailbox</h3><form (submit)="$event.preventDefault();create(local.value,pass)">
+        <label>Address before &#64;{{domain}} <input #local name="local" required maxlength="64" autocomplete="off" spellcheck="false"></label>
+        <label>New mailbox password <input #pass type="password" name="mailpass" autocomplete="new-password" [disabled]="preview" [placeholder]="preview ? 'Not collected in preview' : ''" [required]="!preview" minlength="16" maxlength="128"></label>
+        <p>{{preview?'Do not enter credentials in preview.':'Use 16–128 visible ASCII characters, without spaces. Save this password; it is not shown again.'}}</p>
+        <p>The first mailbox publishes mail DNS for this domain. Do not continue if you still use another mail provider. To finish a pending address, enter the same local part and choose a password again.</p>
+        <button class="primary" [disabled]="busy()">Create mailbox</button>
+      </form>
+    }
+  }
+} @else {<p>No verified domains in this account. Add a domain and activate its DNS before creating a mailbox.</p>}
+</section>

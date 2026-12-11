@@ -60,6 +60,14 @@ export class PreviewBackend extends HttpBackend {
       if(!records.some(r=>r.id===args['record']))return fail('unknown record');
       this.records.set(s.id,records.filter(r=>r.id!==args['record'])); return ok();
     }
+    if(op==='tls-status'||op==='tls-secure'){
+      const s=this.data.sites.find(v=>v.id===args['id']); if(!s)return fail('not your site',403);
+      if(!s.live)return fail('activate DNS first');
+      if(op==='tls-secure'&&!s.release)return fail('publish a release before requesting a certificate');
+      return of(new HttpResponse({body:s.release
+        ?{state:'secured',issuer:"Let's Encrypt",expires:Math.floor(Date.now()/1000)+88*86400,days:88}
+        :{state:'pending',issuer:null,expires:null,days:null}}));
+    }
     if (op === 'add') {
       const domain = (args['domain'] || '').toLowerCase();
       if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.test$/.test(domain)) return fail('Use a sample domain ending in .test, such as field-notes.test.');

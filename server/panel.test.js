@@ -170,3 +170,28 @@ test('dns record operations are allowlisted, stripped and owner-scoped', async t
   assert.deepEqual(calls,['dns-list','dns-add','dns-remove']);
 });
 
+test('certificate status operations are allowlisted, stripped and owner-scoped', async t => {
+  const calls=[];
+  const post=setup(t,r=>{ calls.push(r.op);
+    if (r.op==='tls-secure') return {state:'pending',issuer:null,expires:null,days:null,key:'must-not-return'};
+    return {state:'secured',issuer:"Let's Encrypt",expires:4070908800,days:88,secret:'must-not-return'}; });
+  const h={...headers,cookie};
+  const status=await post({op:'tls-status',args:{id:'s'}},h);
+  assert.equal(status.statusCode,200);
+  assert.deepEqual(status.json(),{state:'secured',issuer:"Let's Encrypt",expires:4070908800,days:88});
+  const payload={op:'tls-secure',args:{id:'s'}};
+  const secured=await post(payload,h);
+  assert.equal(secured.statusCode,200);
+  assert.deepEqual(secured.json(),{state:'pending',issuer:null,expires:null,days:null});
+  assert.equal((await post({...payload,args:{...payload.args,force:'1'}},h)).statusCode,400);
+  assert.equal((await post(payload)).statusCode,401);
+  assert.deepEqual(calls,['tls-status','tls-secure']);
+});
+
+test('a malformed certificate status is never passed to JavaScript as success', async t => {
+  const post=setup(t,()=>({state:'unknown',issuer:null,expires:null,days:null}));
+  const reply=await post({op:'tls-status',args:{id:'s'}},{...headers,cookie});
+  assert.equal(reply.statusCode,503);
+  assert.doesNotMatch(reply.body,/unknown/);
+});
+

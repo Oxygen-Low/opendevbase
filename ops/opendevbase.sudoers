@@ -1,0 +1,4 @@
+Defaults:%odb-members env_reset,!setenv,!use_pty
+Defaults:odb-panel env_reset,!setenv,!use_pty,!log_input,!log_output
+%odb-members ALL=(root) NOPASSWD: /opt/opendevbase/ops/broker.py ticket, /opt/opendevbase/ops/broker.py files, /opt/opendevbase/ops/broker.py shell
+odb-panel ALL=(root) NOPASSWD: /opt/opendevbase/ops/broker.py api

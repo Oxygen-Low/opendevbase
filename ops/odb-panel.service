@@ -1,0 +1,14 @@
+[Unit]
+Description=OpenDevBase browser API
+After=network.target
+[Service]
+User=odb-panel
+Group=odb-panel
+WorkingDirectory=/opt/opendevbase/server
+EnvironmentFile=/etc/opendevbase/panel.env
+ExecStart=/usr/bin/node /opt/opendevbase/server/panel-main.js
+Restart=on-failure
+PrivateTmp=yes
+UMask=0077
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,24 @@
+{
+    admin unix//run/odb-caddy/admin.sock
+    # ACME account contact for every site's certificate. Required: an empty
+    # value makes Caddy refuse to load the Caddyfile, so set ODB_ACME_EMAIL.
+    email {$ODB_ACME_EMAIL}
+}
+{$ODB_PANEL_HOST} {
+    header Referrer-Policy no-referrer
+    header X-Content-Type-Options nosniff
+    header X-Frame-Options DENY
+    handle /api/* {
+        reverse_proxy 127.0.0.1:3100
+    }
+    handle {
+        root * /var/www/opendevbase
+        @domainPage {
+            method GET HEAD
+            path /domain/*
+        }
+        rewrite @domainPage /index.html
+        file_server
+    }
+}
+import /etc/caddy/odb-sites/*.caddy

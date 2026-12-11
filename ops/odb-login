@@ -1,0 +1,4 @@
+#!/bin/sh
+[ "$(id -u)" = 0 ] || exit 1
+unset SUDO_UID SUDO_USER SUDO_GID
+exec /opt/opendevbase/ops/broker.py ticket

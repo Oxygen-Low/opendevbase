@@ -1,0 +1,34 @@
+:root {
+  color-scheme: dark;
+  --canvas:#101418; --rail:#151a1e; --surface:#191f23; --raised:#242c31; --input:#101619;
+  --line:#30393e; --text:#e1e7e8; --secondary:#c2cbce; --muted:#9caaae; --mint:#88d9b2;
+  --green-bg:#1b3029; --warn:#edc18a; --warn-bg:#332b21; --danger:#ffb9ab;
+  --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  background:var(--canvas); color:var(--text);
+  font: 400 16px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+* { box-sizing:border-box; }
+body { margin:0; min-width:280px; min-height:100vh; background:var(--canvas); }
+h1,h2,h3,h4 { color:var(--text); line-height:1.25; margin:0; overflow-wrap:anywhere; }
+h1 { font-size:clamp(1.8rem,3.5vw,2.6rem); font-weight:600; letter-spacing:-.045em; }
+h2 { font-size:1.1rem; font-weight:600; letter-spacing:-.018em; }
+h3,h4 { font-size:1rem; font-weight:600; }
+p,li { color:var(--secondary); }
+a { color:var(--mint); text-underline-offset:.2em; overflow-wrap:anywhere; }
+button,input { font:inherit; border-radius:.42rem; }
+button { border:1px solid #414c51; background:var(--raised); color:var(--text); padding:.45rem .82rem; font-size:.86rem; font-weight:550; cursor:pointer; }
+button:hover:not(:disabled) { background:#2e383e; border-color:#55636a; }
+button.primary { color:#d2f6e3; background:#244535; border-color:#406b53; }
+button.primary:hover:not(:disabled) { background:#2c5641; }
+button:disabled, input:disabled { opacity:.6; cursor:not-allowed; }
+input { background:var(--input); color:var(--text); border:1px solid #505d64; padding:.55rem .7rem; width:100%; min-width:0; }
+input::placeholder { color:#92a0a4; }
+:where(a,button,input):focus-visible { outline:2px solid var(--mint); outline-offset:3px; }
+code,pre { font-family:var(--mono); font-size:.87rem; overflow-wrap:anywhere; }
+pre { white-space:pre-wrap; background:var(--input); color:var(--secondary); border:1px solid var(--line); padding:.8rem 1rem; border-radius:.45rem; }
+.card,.backend-card { border:1px solid var(--line); border-radius:.75rem; background:var(--surface); padding:clamp(1rem,2.8vw,1.5rem); margin-bottom:1rem; }
+.badge,.status-indicator { display:inline-flex; align-items:center; gap:.45rem; vertical-align:middle; padding:.17rem .55rem; border-radius:2rem; background:var(--green-bg); color:var(--mint); font:550 .75rem/1.5 system-ui; }
+.badge::before,.status-indicator::before { content:''; background:currentColor; width:.36rem; height:.36rem; border-radius:100%; flex:none; }
+.badge.waiting,.status-indicator:not(.connected) { background:var(--warn-bg); color:var(--warn); }
+

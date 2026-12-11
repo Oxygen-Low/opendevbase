@@ -1,0 +1,2 @@
+dbpath = /var/lib/odb-mail/routes/db.sqlite
+query = SELECT address FROM boxes WHERE address = lower('%s')

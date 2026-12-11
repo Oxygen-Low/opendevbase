@@ -18,7 +18,7 @@ from core import change, connect, digest, issue, owned, principal, redeem, reser
 
 STATE = Path('/var/lib/opendevbase')
 CONFIG = Path('/etc/opendevbase/config.json')
-PARAMS = {'mail-list': ('id',), 'mail-create': ('id','local','password'), 'dns-list': ('id',), 'dns-add': ('id','name','type','content'), 'dns-remove': ('id','record'), 'login': ('ticket',), 'status': (), 'logout': (), 'create': ('name', 'key'),
+PARAMS = {'mail-list': ('id',), 'mail-create': ('id','local','password'), 'dns-list': ('id',), 'dns-add': ('id','name','type','content'), 'dns-remove': ('id','record'), 'tls-status': ('id',), 'tls-secure': ('id',), 'login': ('ticket',), 'status': (), 'logout': (), 'create': ('name', 'key'),
           'role': ('name', 'role'), 'add': ('domain',), 'activate': ('id',), 'deploy': ('id', 'repo')}
 
 
@@ -103,6 +103,15 @@ def rpc(db, cfg, req):
                     remove_record(db, site, cfg, args['record'])
             syslog.syslog(syslog.LOG_NOTICE, f'OpenDevBase actor={actor} op={op}')
             return {'ok': True}
+        if op in ('tls-status', 'tls-secure'):
+            from dnsrecords import live_site
+            from tlsops import secure, status
+            site = live_site(db, actor, args['id'])
+            if op == 'tls-status':
+                return status(site, cfg)
+            result = secure(db, actor, args['id'], cfg)
+            syslog.syslog(syslog.LOG_NOTICE, f'OpenDevBase actor={actor} op=tls-secure')
+            return result
         if op == 'status':
             sites = [dict(r) for r in db.execute('SELECT * FROM sites WHERE owner=? ORDER BY name', (actor,))]
             for site in sites:
@@ -136,7 +145,7 @@ def rpc(db, cfg, req):
         raise
 
 
-PUBLIC_ERRORS = {'unsupported record type','invalid record name','invalid record content','unknown record','DNS record limit reached','hosting records are managed automatically','mail records are managed automatically','a CNAME cannot be the zone apex','a CNAME must be the only record at its name','DNS publication pending','retry first mailbox in Webmail','mail DNS conflict','mail DNS publication pending','invalid mailbox name','use 16 to 128 visible ASCII characters','mailbox already exists','mailbox limit reached','mail is disabled','host session revocation pending', 'parent DS absent or removed must be confirmed', 'unknown operation', 'invalid arguments', 'admin required', 'invalid ticket', 'sign in again',
+PUBLIC_ERRORS = {'unsupported record type','invalid record name','invalid record content','unknown record','DNS record limit reached','hosting records are managed automatically','mail records are managed automatically','a CNAME cannot be the zone apex','a CNAME must be the only record at its name','DNS publication pending','publish a release before requesting a certificate','retry first mailbox in Webmail','mail DNS conflict','mail DNS publication pending','invalid mailbox name','use 16 to 128 visible ASCII characters','mailbox already exists','mailbox limit reached','mail is disabled','host session revocation pending', 'parent DS absent or removed must be confirmed', 'unknown operation', 'invalid arguments', 'admin required', 'invalid ticket', 'sign in again',
                  'activate DNS first', 'delegation pending at parent', 'not your site', '20-site limit',
                  'choose a supported registrable domain', 'invalid managed username', 'invalid role',
                  'unknown managed account', 'use a public github.com HTTPS repository', 'OS account already exists',
