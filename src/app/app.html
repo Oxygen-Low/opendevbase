@@ -7,9 +7,10 @@
       </span>
     </div>
 
-    @if (health().ok && health().data) {
-      <p>{{ health().data.status === 'preview' ? 'The preview is responding with sample data.' : 'Fastify is responding.' }}</p>
-      <code>Server time: {{ health().data.time }}</code>
+    @let h = health();
+    @if (h.ok && h.data) {
+      <p>{{ h.data.status === 'preview' ? 'The preview is responding with sample data.' : 'Fastify is responding.' }}</p>
+      <code>Server time: {{ h.data.time }}</code>
     } @else {
       <p>The API has not responded. Check your connection and try again.</p>
     }
