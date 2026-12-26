@@ -4,7 +4,7 @@ Read this first. These are operator steps for **fresh, backed-up hosts**, not co
 
 ## Inventory before install
 
-- A supported Node LTS installed at `/usr/bin/node` on the hosting origin that satisfies Fastify 5 (Node ≥20); use a Node.js that satisfies Angular 22 for Angular builds (22.22.3+, 24.15.0+, or 26+). Build once from the repo root (`npm ci && npm run build`). Do not run the Angular dev server publicly.
+- A supported Node LTS installed at `/usr/bin/node` on the hosting origin that satisfies Fastify 5 (Node ≥20); use a Node.js that satisfies Angular 22 for Angular builds (22.22.3+, 24.15.0+, or 26+). Build once from the repo root (`pnpm install --frozen-lockfile && pnpm run build`). Do not run the Angular dev server publicly.
 - An operator-owned DNS suffix outside the domains customers can add, e.g. `edge.operator.example`. In its **existing authoritative DNS** publish `panel.edge.operator.example A <ORIGIN>`, `*.a.edge.operator.example A <NS1>`, and `*.b.edge.operator.example A <NS2>`. Use independent publicly reachable DNS servers with separate IPs and private management APIs.
 - For each supported registry suffix, record actual authoritative **parent** IPs. Parent referrals, not a recursive cache or a saved draft zone, are used to prove which tenant controls the domain. Support direct children only. Put the management hostname inside the reserved suffix, never under a customer domain.
 - Allow TCP/UDP 53 on both authorities, TCP 80/443 on the hosting IP, and SSH from management/client ingress as appropriate. Restrict PowerDNS API access to the origin over an authenticated private network. Protect management ingress from request floods; do not expose Fastify, the Caddy admin socket, or build environments to the Internet. Caddy must reach the public Internet on TCP 80 and 443 to answer the ACME (HTTP-01 / TLS-ALPN-01) challenge for each tenant domain, so leave both open and never front them with a cache; an operator-owned ACME contact address (`ODB_ACME_EMAIL`) is required.
@@ -82,8 +82,9 @@ install -m 0440 ops/opendevbase.sudoers /etc/sudoers.d/opendevbase
 visudo -cf /etc/sudoers.d/opendevbase
 install -m 0644 ops/60-opendevbase.conf /etc/ssh/sshd_config.d/
 sshd -t && systemctl reload ssh
-install -m 0644 server/{package.json,package-lock.json,panel.js,panel-main.js} /opt/opendevbase/server/
-npm --prefix /opt/opendevbase/server ci --omit=dev --ignore-scripts
+install -m 0644 server/{package.json,pnpm-lock.yaml,panel.js,panel-main.js} /opt/opendevbase/server/
+npm install -g pnpm@11.18.0
+pnpm --dir /opt/opendevbase/server install --prod --frozen-lockfile --ignore-scripts
 install -m 0644 ops/{odb-app@.service,odb-web@.socket,odb-web@.service,odb-panel.service,odb-revoke.service,odb-revoke.timer,odb-autoupdate.service,odb-autoupdate.timer} /etc/systemd/system/
 install -D -m 0644 ops/odb-tenant-limits.conf /etc/systemd/system/odbtenant-.slice.d/limits.conf
 install -m 0644 ops/caddy-override.conf /etc/systemd/system/caddy.service.d/odb.conf
@@ -106,7 +107,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST "https://$PANEL_HOST/api/panel
 
 Expected: `active` twice; JSON `status:"ok"` with a timestamp; last command `403` (no same-origin header). A health response is **not** evidence that a tenant site deployed.
 
-4. **Automatic control-plane updates.** `odb-autoupdate.timer` runs `ops/autoupdate.py` about every 10 minutes (`OnUnitInactiveSec=10min`). It fetches `update_repo`/`update_ref` into `/var/lib/opendevbase/release` and applies the new commit **only if it is a clean fast-forward**; a dirty, diverged or non-Git checkout is refused with `automated update requires operator review` and nothing is changed. After a fast-forward it reinstalls the control plane (ops modules, panel server, and — when `update_build` is true, the default — a fresh `npm ci && npm run build` browser build), then runs `systemctl daemon-reload`, `restart odb-panel` and `reload caddy`. It never names an `odb-app@*`/`odb-web@*` unit, never rewrites `/etc/caddy/odb-sites/*.caddy`, and never touches `/srv/opendevbase`, so **hosted domains keep serving across an update**. It also deliberately never installs `sudoers`, `sshd` config or the `/usr/local/sbin` helpers: a bad one of those can lock an operator out, so review and install those by hand. Omit `update_repo`, or set `"update_build": false` on an origin that is not a build host (ship a checkout whose `dist/` is present), to change that behaviour. Inspect `journalctl -u odb-autoupdate` and `systemctl list-timers odb-autoupdate.timer`.
+4. **Automatic control-plane updates.** `odb-autoupdate.timer` runs `ops/autoupdate.py` about every 10 minutes (`OnUnitInactiveSec=10min`). It fetches `update_repo`/`update_ref` into `/var/lib/opendevbase/release` and applies the new commit **only if it is a clean fast-forward**; a dirty, diverged or non-Git checkout is refused with `automated update requires operator review` and nothing is changed. After a fast-forward it reinstalls the control plane (ops modules, panel server, and — when `update_build` is true, the default — a fresh `pnpm install --frozen-lockfile && pnpm run build` browser build), then runs `systemctl daemon-reload`, `restart odb-panel` and `reload caddy`. It never names an `odb-app@*`/`odb-web@*` unit, never rewrites `/etc/caddy/odb-sites/*.caddy`, and never touches `/srv/opendevbase`, so **hosted domains keep serving across an update**. It also deliberately never installs `sudoers`, `sshd` config or the `/usr/local/sbin` helpers: a bad one of those can lock an operator out, so review and install those by hand. Omit `update_repo`, or set `"update_build": false` on an origin that is not a build host (ship a checkout whose `dist/` is present), to change that behaviour. Inspect `journalctl -u odb-autoupdate` and `systemctl list-timers odb-autoupdate.timer`.
 
 
 ## Operator acceptance on your test domain

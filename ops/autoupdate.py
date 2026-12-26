@@ -34,7 +34,7 @@ TENANT_LIMITS = Path('/etc/systemd/system/odbtenant-.slice.d/limits.conf')
 CADDY_OVERRIDE = Path('/etc/systemd/system/caddy.service.d/odb.conf')
 GIT = '/usr/bin/git'
 SYSTEMCTL = '/usr/bin/systemctl'
-NPM = '/usr/bin/npm'
+PNPM = '/usr/bin/pnpm'
 REF = re.compile(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,99}')
 REVIEW = 'automated update requires operator review'
 ENV = {**os.environ, 'GIT_TERMINAL_PROMPT': '0'}
@@ -136,7 +136,7 @@ def _targets():
         ('ops/autoupdate.py', OPS / 'autoupdate.py', 0o755),
         ('ops/broker.py', OPS / 'broker.py', 0o755),
         ('server/package.json', SERVER / 'package.json', 0o644),
-        ('server/package-lock.json', SERVER / 'package-lock.json', 0o644),
+        ('server/pnpm-lock.yaml', SERVER / 'pnpm-lock.yaml', 0o644),
         ('server/panel.js', SERVER / 'panel.js', 0o644),
         ('server/panel-main.js', SERVER / 'panel-main.js', 0o644),
         ('ops/Caddyfile', CADDYFILE, 0o644),
@@ -149,16 +149,15 @@ def _targets():
 def install(checkout, build):
     """Reinstall the control plane. Tenant releases and vhosts are not touched."""
     if build:
-        run(NPM, '--prefix', str(checkout), 'ci', '--no-audit', '--no-fund',
-            '--ignore-scripts', timeout=900)
-        run(NPM, '--prefix', str(checkout), 'run', 'build', timeout=900)
+        run(PNPM, '--dir', str(checkout), 'install', '--frozen-lockfile', '--ignore-scripts', timeout=900)
+        run(PNPM, '--dir', str(checkout), 'run', 'build', timeout=900)
     browser = checkout / 'dist/OpenDevBase/browser'
     if not (browser / 'index.html').is_file():
         raise RuntimeError('release has no browser build')
     for source, destination, mode in _targets():
         _copy(checkout / source, destination, mode)
     _copy_tree(browser, WWW)
-    run(NPM, '--prefix', str(SERVER), 'ci', '--omit=dev', '--ignore-scripts', timeout=600)
+    run(PNPM, '--dir', str(SERVER), 'install', '--frozen-lockfile', '--prod', '--ignore-scripts', timeout=600)
     run(SYSTEMCTL, 'daemon-reload')
     run(SYSTEMCTL, 'restart', 'odb-panel')
     run(SYSTEMCTL, 'reload', 'caddy')

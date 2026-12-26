@@ -11,15 +11,15 @@ For a deployable installation, DNS prerequisites, SSH setup, recovery and live a
 ## Install
 
 ```bash
-npm install
-npm --prefix server install
+pnpm install
+pnpm --dir server install
 ```
 
 ## Run
 
 The dashboard opens on **Overview**. Use the sidebar for **Domains** and **Webmail**; administrators also see **Accounts** and **Host access**. On narrow screens, choose **Menu**. Each page has a bookmarkable URL (for example, `/#/domains`) and supports browser back/forward. The sign-in screen and dashboard use the same dark theme from first paint.
 
-To explore the real dashboard without setting up Ubuntu, DNS, SSH keys or a backend, run `npm run preview` from the repo root. Open **http://127.0.0.1:4300/**. It starts in a populated admin workspace; **Tenant view** shows the ordinary-user experience. Add a `.test` domain, simulate a deployment, or try promoting a sample user. Everything happens in browser memory and resets on reload. This separate preview build has no API proxy and cannot change real infrastructure. Stop the preview server with Ctrl+C.
+To explore the real dashboard without setting up Ubuntu, DNS, SSH keys or a backend, run `pnpm run preview` from the repo root. Open **http://127.0.0.1:4300/**. It starts in a populated admin workspace; **Tenant view** shows the ordinary-user experience. Add a `.test` domain, simulate a deployment, or try promoting a sample user. Everything happens in browser memory and resets on reload. This separate preview build has no API proxy and cannot change real infrastructure. Stop the preview server with Ctrl+C.
 
 On the **Domains** page, each domain name expands or collapses its own tools. Multiple rows can stay open, including when you return from a tool page. **DNS settings** shows that domain’s nameservers and delegation check and, once the domain is live, a DNS record table where you can **Add DNS record** (A, AAAA, CNAME, TXT, MX, SRV or CAA) and delete your own records — the hosting A, NS, SOA and mail records are managed automatically. **HTTPS** reports the Let’s Encrypt certificate for a published domain — its issuer and expiry — and can request or retry one after a transient failure; Caddy obtains and renews it automatically once the domain resolves here. **Git deployment** publishes to that domain after DNS activation. **Files** shows the checkout location and access instructions, and **Node.js** shows the runtime settings and published release. Adding a domain opens its DNS settings automatically.
 
@@ -28,24 +28,24 @@ Tool tiles link to dedicated pages at `/domain/<domain>/<tool>`, where `<tool>` 
 For the development frontend and health API:
 
 ```bash
-npm run dev
+pnpm run dev
 ```
 
 Angular runs at `http://localhost:4200` and Fastify runs at `http://localhost:3000`.
 The frontend proxies `/api` requests to the backend.
 
-The development backend exposes health/time only. Authentication and mutations intentionally run on a separate production listener (`npm run panel`, `ODB_ORIGIN=https://your-panel-host`) behind same-origin Caddy HTTPS. That listener requires the installed Ubuntu broker. A green health card alone does not mean hosting has been provisioned.
+The development backend exposes health/time only. Authentication and mutations intentionally run on a separate production listener (`pnpm run panel`, `ODB_ORIGIN=https://your-panel-host`) behind same-origin Caddy HTTPS. That listener requires the installed Ubuntu broker. A green health card alone does not mean hosting has been provisioned.
 
-Run either side separately with `npm run dev:frontend` or `npm run dev:backend`.
+Run either side separately with `pnpm run dev:frontend` or `pnpm run dev:backend`.
 
 Webmail is optional. Open **Webmail** in the workspace sidebar to create mailboxes on your own verified domains; **Open Roundcube webmail** signs in with a mailbox credential. See [mail host installation and recovery](docs/webmail.md). The normal web-only install stays small.
 
 ## Verify
 
 ```bash
-npm run build
-npm test -- --watch=false
-npm run test:panel
+pnpm run build
+pnpm test -- --watch=false
+pnpm run test:panel
 node fixtures/hello/smoke.mjs
 ```
 

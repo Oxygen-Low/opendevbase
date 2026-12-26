@@ -12,6 +12,7 @@ __pycache__/
 *.pyc
 npm-debug.log
 yarn-error.log
+pnpm-debug.log*
 
 # IDEs and editors
 .idea/

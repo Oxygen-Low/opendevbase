@@ -11,12 +11,12 @@
     "test:panel": "node --test server/panel.test.js",
     "panel": "node server/panel-main.js",
     "dev:frontend": "ng serve",
-    "dev:backend": "npm --prefix server run dev",
-    "backend": "npm --prefix server start",
-    "dev": "concurrently -n frontend,backend -c cyan,magenta \"npm run dev:frontend\" \"npm run dev:backend\""
+    "dev:backend": "pnpm --dir server run dev",
+    "backend": "pnpm --dir server start",
+    "dev": "concurrently -n frontend,backend -c cyan,magenta \"pnpm run dev:frontend\" \"pnpm run dev:backend\""
   },
   "private": true,
-  "packageManager": "npm@11.17.0",
+  "packageManager": "pnpm@11.18.0",
   "engines": {
     "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
   },
