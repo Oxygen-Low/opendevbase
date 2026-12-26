@@ -12,7 +12,7 @@ For a deployable installation, DNS prerequisites, SSH setup, recovery and live a
 
 ```bash
 pnpm install
-pnpm --dir server install
+pnpm --ignore-workspace --dir server install --frozen-lockfile
 ```
 
 ## Run
@@ -25,16 +25,17 @@ On the **Domains** page, each domain name expands or collapses its own tools. Mu
 
 Tool tiles link to dedicated pages at `/domain/<domain>/<tool>`, where `<tool>` is `dns`, `tls`, `files`, `git`, or `node`. For example, open `http://127.0.0.1:4300/domain/northstar-studio.test/tls` in the preview. Links can be bookmarked or opened in a new tab; the **Domains** breadcrumb returns to the expanded row. The production `ops/Caddyfile` serves the Angular entry point for direct tool-page requests without rewriting the API routes.
 
-For the development frontend and health API:
+For the development frontend, backend and full panel API:
 
 ```bash
 pnpm run dev
 ```
 
-Angular runs at `http://localhost:4200` and Fastify runs at `http://localhost:3000`.
-The frontend proxies `/api` requests to the backend.
+`pnpm start` runs the same stack without backend watch mode. Angular at `http://localhost:4200` proxies `/api` to Fastify at `127.0.0.1:3000`. For SSH testing, forward port 4200 and open `http://localhost:4200` locally.
 
-The development backend exposes health/time only. Authentication and mutations intentionally run on a separate production listener (`pnpm run panel`, `ODB_ORIGIN=https://your-panel-host`) behind same-origin Caddy HTTPS. That listener requires the installed Ubuntu broker. A green health card alone does not mean hosting has been provisioned.
+`pnpm run ProdDev` starts both services plus a public Cloudflare Quick Tunnel. Use the printed HTTPS URL. Only use this on an isolated test origin: it exposes the development server and real panel API. Stop with Ctrl+C.
+
+All three commands use the real [installed Ubuntu broker](docs/ubuntu.md) for login and hosting. The backend process needs permission to run the installed broker's `api` command as provided for `odb-panel`. Do not run the development stack as root. A healthy API alone does not mean the broker is installed. Production still uses `pnpm run panel` behind Caddy with an exact HTTPS `ODB_ORIGIN`.
 
 Run either side separately with `pnpm run dev:frontend` or `pnpm run dev:backend`.
 

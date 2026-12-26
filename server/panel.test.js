@@ -1,6 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makePanel } from './panel.js';
+import { makeDevelopmentPanel, makePanel } from './panel.js';
+
+test('development permits only loopback and the registered tunnel, production stays HTTPS-only', async t => {
+  const origins = new Set();
+  const app = makeDevelopmentPanel(origins, () => assert.fail('unexpected broker call'));
+  t.after(() => app.close());
+  const status = async origin => (await app.inject({ method: 'POST', url: '/api/panel',
+    headers: { origin, 'x-odb-panel': '1' }, payload: { op: 'status' } })).statusCode;
+  const tunnel = 'https://sample.trycloudflare.com';
+  assert.equal(await status('http://localhost:4200'), 401);
+  assert.equal(await status('http://127.0.0.1:4200'), 401);
+  assert.equal(await status(tunnel), 403);
+  origins.add(tunnel);
+  assert.equal(await status(tunnel), 401);
+  assert.equal(await status('https://other.trycloudflare.com'), 403);
+  assert.throws(() => makePanel('http://localhost:4200'), /HTTPS/);
+});
 
 const origin = 'https://panel.example.test';
 const headers = { origin, 'x-odb-panel': '1' };
@@ -194,4 +210,3 @@ test('a malformed certificate status is never passed to JavaScript as success', 
   assert.equal(reply.statusCode,503);
   assert.doesNotMatch(reply.body,/unknown/);
 });
-

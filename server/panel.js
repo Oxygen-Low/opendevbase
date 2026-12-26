@@ -47,6 +47,16 @@ export function makePanel(origin, broker = callBroker) {
   if (new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) {
     throw new Error('Configure ODB_ORIGIN as an exact HTTPS origin');
   }
+  return panelApi(new Set([origin]), broker);
+}
+
+export function makeDevelopmentPanel(origins, broker = callBroker) {
+  origins.add('http://localhost:4200');
+  origins.add('http://127.0.0.1:4200');
+  return panelApi(origins, broker);
+}
+
+function panelApi(origins, broker) {
   const app = Fastify({ logger: false, bodyLimit: 8192 });
   let inflight = 0;
   app.get('/api/health', async () => ({ status: 'ok', time: new Date().toISOString() }));
@@ -58,7 +68,7 @@ export function makePanel(origin, broker = callBroker) {
   app.post('/api/panel', {
     onRequest: async (req, reply) => {
       reply.header('Cache-Control', 'no-store');
-      if (req.headers.origin !== origin || req.headers['x-odb-panel'] !== '1') {
+      if (!origins.has(req.headers.origin) || req.headers['x-odb-panel'] !== '1') {
         return reply.code(403).send({ error: 'origin rejected' });
       }
     },
