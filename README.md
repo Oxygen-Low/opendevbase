@@ -12,7 +12,6 @@ For a deployable installation, DNS prerequisites, SSH setup, recovery and live a
 
 ```bash
 pnpm install
-pnpm --ignore-workspace --dir server install --frozen-lockfile
 ```
 
 ## Run
