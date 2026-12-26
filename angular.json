@@ -61,6 +61,9 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "configurations": {
+            "proddev": {
+              "allowedHosts": true
+            },
             "preview": {
               "buildTarget": "OpenDevBase:build:preview",
               "host": "127.0.0.1",
