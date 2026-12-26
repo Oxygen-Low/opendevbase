@@ -182,6 +182,75 @@ describe('Hosting panel', () => {
     expect(el.textContent).not.toContain('r2');
   });
 
+  describe('domain tool history', () => {
+    const first = { ...site, live: 1, release: 'r1' };
+    const second = { ...first, id: 'other', name: 'two.test' };
+    const snapshot = { ...tenant, sites: [first, second] };
+    function visit(target: typeof first, tool: string) {
+      window.history.replaceState(null, '', `/domain/${target.name}/${tool}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      fixture.detectChanges();
+    }
+    beforeEach(() => status(structuredClone(snapshot)));
+
+    it('preserves a Git draft on refresh but resets it for another site', () => {
+      visit(first, 'git');
+      const repo = 'https://github.com/org/first';
+      fill('repo', repo);
+      click('Refresh dashboard'); status(snapshot);
+      expect(el.querySelector<HTMLInputElement>('[name=repo]')!.value).toBe(repo);
+      visit(second, 'git');
+      expect(el.querySelector<HTMLInputElement>('[name=repo]')!.value).toBe('');
+    });
+
+    it('isolates DNS drafts and results, including a failed read and retry', () => {
+      visit(first, 'dns');
+      const record = { id: '7', type: 'A', name: 'oldhost', content: '192.0.2.7', ttl: 300 };
+      request('dns-list', { id: first.id }).flush({ records: [record] }); fixture.detectChanges();
+      fill('recordName', 'draft');
+      click('Refresh dashboard'); status(snapshot);
+      request('dns-list', { id: first.id }).flush({ records: [record] }); fixture.detectChanges();
+      expect(el.querySelector<HTMLInputElement>('[name=recordName]')!.value).toBe('draft');
+      visit(second, 'dns');
+      expect(el.querySelector<HTMLInputElement>('[name=recordName]')!.value).toBe('');
+      expect(el.textContent).not.toContain('oldhost');
+      request('dns-list', { id: second.id }).flush({}, { status: 503, statusText: 'Unavailable' }); fixture.detectChanges();
+      expect(el.querySelector('button[aria-label^="Delete"]')).toBeNull();
+      click('Refresh records');
+      request('dns-list', { id: second.id }).flush({ records: [{ ...record, name: 'newhost' }] }); fixture.detectChanges();
+      expect(el.textContent).toContain('newhost');
+      expect(el.textContent).not.toContain('oldhost');
+    });
+
+    it('cancels outstanding reads and never shows the previous certificate', () => {
+      visit(first, 'tls');
+      request('tls-status', { id: first.id }).flush({ state: 'secured', issuer: 'Old issuer', expires: null }); fixture.detectChanges();
+      click('Refresh certificate');
+      const pending = request('tls-status', { id: first.id });
+      visit(second, 'tls');
+      expect(pending.cancelled).toBe(true);
+      expect(el.textContent).not.toContain('Old issuer');
+      request('tls-status', { id: second.id }).flush({}, { status: 503, statusText: 'Unavailable' }); fixture.detectChanges();
+      expect(el.textContent).not.toContain('Secured.');
+      click('Refresh certificate');
+      request('tls-status', { id: second.id }).flush({ state: 'pending' }); fixture.detectChanges();
+      expect(el.textContent).toContain('No certificate yet');
+    });
+
+    it('keeps a DNS write in charge of readback across dashboard refresh', () => {
+      visit(first, 'dns');
+      request('dns-list', { id: first.id }).flush({ records: [] }); fixture.detectChanges();
+      fill('recordName', 'www'); fill('content', '192.0.2.7'); click('Add DNS record');
+      const add = request('dns-add', { id: first.id, name: 'www', type: 'A', content: '192.0.2.7' });
+      click('Refresh dashboard'); status(snapshot);
+      http.expectNone('/api/panel');
+      expect(button('Add DNS record').disabled).toBe(true);
+      add.flush({ ok: true });
+      request('dns-list', { id: first.id }).flush({ records: [] }); fixture.detectChanges();
+      expect(el.textContent).toContain('DNS record published');
+    });
+  });
+
   it('resolves a direct tool URL from the authorized snapshot only and fails closed on unavailable routes', () => {
     window.history.replaceState(null,'','/domain/one.test/dns?view=user');
     status({...tenant,sites:[site]});

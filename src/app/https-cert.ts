@@ -28,7 +28,7 @@ export class HttpsCert implements OnChanges {
   readonly message = signal('');
   private revision = 0;
 
-  ngOnChanges() { if (this.site?.id) this.load(); }
+  ngOnChanges() { if (this.site?.id && !this.busy()) this.load(); }
 
   expiry(cert: CertStatus) {
     return cert.expires === null ? '' : new Date(cert.expires * 1000).toISOString().slice(0, 10);
@@ -48,6 +48,7 @@ export class HttpsCert implements OnChanges {
       + '. Refresh the certificate before retrying.');
   }
   load(notice = '') {
+    this.status.set(null);
     const revision = ++this.revision; this.message.set(notice); this.busy.set(true);
     this.post<CertStatus>('tls-status', { id: this.site.id }).subscribe({
       next: cert => { if (revision === this.revision) { this.status.set(cert); this.busy.set(false); } },

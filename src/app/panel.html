@@ -28,7 +28,10 @@
       }
       @if (page().id === 'domains') {
         @if (toolRoute(); as route) {
-          <odb-domain-tool-page [account]="s" [route]="route" [search]="search" (verify)="activate($event)" (publish)="deploy($event)" (expired)="failure($event)" />
+          <!-- Keep drafts across refreshes, but destroy forms and subscriptions on site changes. -->
+          @for (current of [route]; track current.site.id) {
+            <odb-domain-tool-page [account]="s" [route]="current" [search]="search" (verify)="activate($event)" (publish)="deploy($event)" (expired)="failure($event)" />
+          }
         } @else if (toolRoute() === null) {
           <a [attr.href]="prefix + '#/domains'">Back to domains</a>
         } @else {

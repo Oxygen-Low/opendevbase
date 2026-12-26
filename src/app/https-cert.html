@@ -13,7 +13,7 @@
   @if (cert.state !== 'secured') {
     <button class="primary" type="button" [disabled]="busy()" (click)="secure()">Request certificate</button>
   }
-} @else {
+} @else if (busy()) {
   <p class="deferred">Reading certificate…</p>
 }
 <p>Keep both nameservers set at your registrar. The certificate authority verifies the domain by reaching this server, so port 80 and port 443 must be open and the domain must resolve to the hosting address.</p>

@@ -25,12 +25,12 @@ export class DnsRecords implements OnChanges {
   readonly types = ['A','AAAA','CNAME','TXT','MX','SRV','CAA'];
   private readonly http = inject(HttpClient);
   private readonly destroy = inject(DestroyRef);
-  readonly records = signal<DnsRecord[]>([]);
+  readonly records = signal<DnsRecord[] | null>(null);
   readonly busy = signal(false);
   readonly message = signal('');
   private revision = 0;
 
-  ngOnChanges() { if (this.site?.id) this.load(); }
+  ngOnChanges() { if (this.site?.id && !this.busy()) this.load(); }
 
   private post<T>(op: string, args: Record<string, string>) {
     return this.http.post<T>('/api/panel', { op, args }, { headers: { 'X-ODB-Panel': '1' } })
@@ -46,6 +46,7 @@ export class DnsRecords implements OnChanges {
       + '. Refresh the record list before retrying.');
   }
   load(notice = '') {
+    this.records.set(null);
     const revision = ++this.revision; this.message.set(notice); this.busy.set(true);
     this.post<{records:DnsRecord[]}>('dns-list', { id: this.site.id }).subscribe({
       next: r => { if (revision === this.revision) { this.records.set(r.records); this.busy.set(false); } },
@@ -56,7 +57,11 @@ export class DnsRecords implements OnChanges {
     if (this.busy()) return;
     const revision = ++this.revision; this.busy.set(true); this.message.set('Publishing DNS record…');
     this.post<{ok:boolean}>('dns-add', { id: this.site.id, name: name.trim(), type, content: content.trim() }).subscribe({
-      next: () => { form.reset(); if (revision === this.revision) this.load('DNS record published.'); },
+      next: () => {
+        if (revision !== this.revision) return;
+        form.reset();
+        this.load('DNS record published.');
+      },
       error: e => this.failed(e, revision),
     });
   }

@@ -14,6 +14,34 @@ function mount() {
   return { f, h, el: f.nativeElement as HTMLElement };
 }
 
+it('stops loading on failure and retries without stale actions', () => {
+  const { f, h, el } = mount();
+  expect(el.textContent).toContain('Reading certificate');
+  h.expectOne('/api/panel').flush({}, { status: 503, statusText: 'Unavailable' }); f.detectChanges();
+  expect(el.textContent).toContain('Certificate service unavailable');
+  expect(el.textContent).not.toContain('Reading certificate');
+  f.componentInstance.load();
+  h.expectOne('/api/panel').flush(pending); f.detectChanges();
+  expect(el.querySelector('button.primary')).not.toBeNull();
+  f.componentInstance.load(); f.detectChanges();
+  expect(el.querySelector('button.primary')).toBeNull();
+  h.expectOne('/api/panel').flush(secured); f.detectChanges();
+  expect(el.textContent).toContain('Secured');
+  h.verify();
+});
+
+it('preserves certificate request errors across same-site refresh', () => {
+  const { f, h, el } = mount();
+  h.expectOne('/api/panel').flush(pending); f.detectChanges();
+  f.componentInstance.secure();
+  const secure = h.expectOne('/api/panel');
+  f.componentRef.setInput('site', { id: 's1', name: 'mine.test' }); f.detectChanges();
+  h.expectNone('/api/panel');
+  secure.flush({ error: 'Request failed' }, { status: 503, statusText: 'Unavailable' }); f.detectChanges();
+  expect(el.textContent).toContain('Request failed');
+  h.verify();
+});
+
 it('reports a secured certificate without offering a request', () => {
   const { f, h, el } = mount();
   const load = h.expectOne('/api/panel');
@@ -40,6 +68,8 @@ it('requests a certificate when none is stored and shows the readback', () => {
   const secure = h.expectOne('/api/panel');
   expect(secure.request.body).toEqual({ op: 'tls-secure', args: { id: 's1' } });
   expect(secure.request.headers.get('X-ODB-Panel')).toBe('1');
+  f.componentRef.setInput('site', { id: 's1', name: 'mine.test' }); f.detectChanges();
+  h.expectNone('/api/panel');
   secure.flush(secured);
   f.detectChanges();
   expect(el.textContent).toContain('Requested a certificate');
